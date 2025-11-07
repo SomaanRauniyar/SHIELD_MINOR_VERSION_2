@@ -6,6 +6,7 @@ Real-time proctoring with risk assessment dashboard
 from fastapi import FastAPI, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 from datetime import datetime, timedelta
@@ -44,6 +45,9 @@ db_pool = pooling.MySQLConnectionPool(
 
 app = FastAPI(title="Exam Proctoring System")
 security = HTTPBearer()
+
+# Mount static files
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Pydantic Models
 class UserSignup(BaseModel):
@@ -357,6 +361,140 @@ async def get_question_responses(user_id: int, session_id: Optional[str] = None,
         
         return {"responses": responses, "count": len(responses)}
 
+@app.get("/api/admin/mouse-movements/{user_id}")
+async def get_mouse_movements(user_id: int, session_id: Optional[str] = None, token_data: dict = Depends(require_admin)):
+    """Get mouse movement data for heatmap visualization"""
+    with get_db_connection() as conn:
+        cursor = conn.cursor(dictionary=True)
+        
+        if session_id:
+            cursor.execute(
+                """
+                SELECT timestamp, event_data
+                FROM proctor_logs
+                WHERE user_id = %s AND session_id = %s AND event_type = 'MOUSE_MOVE'
+                ORDER BY timestamp ASC
+                """,
+                (user_id, session_id)
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT timestamp, event_data, session_id
+                FROM proctor_logs
+                WHERE user_id = %s AND event_type = 'MOUSE_MOVE'
+                ORDER BY session_id, timestamp ASC
+                """,
+                (user_id,)
+            )
+        
+        logs = cursor.fetchall()
+        
+        # Parse mouse movement data
+        mouse_data = []
+        for log in logs:
+            if log["event_data"]:
+                try:
+                    event_data = json.loads(log["event_data"]) if isinstance(log["event_data"], str) else log["event_data"]
+                    if "x" in event_data and "y" in event_data:
+                        mouse_data.append({
+                            "x": event_data["x"],
+                            "y": event_data["y"],
+                            "timestamp": log["timestamp"].isoformat() if hasattr(log["timestamp"], 'isoformat') else str(log["timestamp"]),
+                            "session_id": log.get("session_id")
+                        })
+                except:
+                    continue
+        
+        return {
+            "mouse_movements": mouse_data,
+            "count": len(mouse_data),
+            "session_id": session_id
+        }
+
+@app.get("/api/admin/keystrokes/{user_id}")
+async def get_keystrokes(user_id: int, session_id: Optional[str] = None, token_data: dict = Depends(require_admin)):
+    """Get keystroke data for heatmap visualization"""
+    with get_db_connection() as conn:
+        cursor = conn.cursor(dictionary=True)
+        
+        if session_id:
+            cursor.execute(
+                """
+                SELECT timestamp, event_data
+                FROM proctor_logs
+                WHERE user_id = %s AND session_id = %s AND event_type = 'KEYSTROKE'
+                ORDER BY timestamp ASC
+                """,
+                (user_id, session_id)
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT timestamp, event_data, session_id
+                FROM proctor_logs
+                WHERE user_id = %s AND event_type = 'KEYSTROKE'
+                ORDER BY session_id, timestamp ASC
+                """,
+                (user_id,)
+            )
+        
+        logs = cursor.fetchall()
+        
+        # Parse keystroke data
+        keystroke_data = []
+        key_counts = {}
+        
+        for log in logs:
+            if log["event_data"]:
+                try:
+                    event_data = json.loads(log["event_data"]) if isinstance(log["event_data"], str) else log["event_data"]
+                    key = event_data.get("key", "")
+                    code = event_data.get("code", "")
+                    
+                    # Normalize key names for display
+                    display_key = key
+                    if key == " ":
+                        display_key = "Space"
+                    elif key == "Enter":
+                        display_key = "Enter"
+                    elif key == "Backspace":
+                        display_key = "Backspace"
+                    elif key == "Tab":
+                        display_key = "Tab"
+                    elif key == "Shift":
+                        display_key = "Shift"
+                    elif key == "Control":
+                        display_key = "Ctrl"
+                    elif key == "Alt":
+                        display_key = "Alt"
+                    elif len(key) == 1:
+                        display_key = key.upper()
+                    
+                    # Count key presses
+                    if display_key:
+                        key_counts[display_key] = key_counts.get(display_key, 0) + 1
+                    
+                    keystroke_data.append({
+                        "key": key,
+                        "code": code,
+                        "display_key": display_key,
+                        "ctrlKey": event_data.get("ctrlKey", False),
+                        "altKey": event_data.get("altKey", False),
+                        "shiftKey": event_data.get("shiftKey", False),
+                        "timestamp": log["timestamp"].isoformat() if hasattr(log["timestamp"], 'isoformat') else str(log["timestamp"]),
+                        "session_id": log.get("session_id")
+                    })
+                except:
+                    continue
+        
+        return {
+            "keystrokes": keystroke_data,
+            "key_counts": key_counts,
+            "count": len(keystroke_data),
+            "session_id": session_id
+        }
+
 @app.get("/api/admin/users")
 async def get_all_users(token_data: dict = Depends(require_admin)):
     """Get all users with active sessions"""
@@ -536,13 +674,15 @@ async def calculate_risk(user_id: int, session_id: str, token_data: dict = Depen
 # Frontend Routes
 @app.get("/", response_class=HTMLResponse)
 async def root():
-    """Redirect to user interface"""
-    return """
-    <html>
-        <head><meta http-equiv="refresh" content="0; url=/user"></head>
-        <body>Redirecting...</body>
-    </html>
-    """
+    """Landing page"""
+    with open("templates/landing.html", "r", encoding="utf-8") as f:
+        return f.read()
+
+@app.get("/landing", response_class=HTMLResponse)
+async def landing_page():
+    """Landing page route"""
+    with open("templates/landing.html", "r", encoding="utf-8") as f:
+        return f.read()
 
 @app.get("/user", response_class=HTMLResponse)
 async def user_interface():

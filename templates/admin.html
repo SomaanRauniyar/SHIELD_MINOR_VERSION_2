@@ -74,6 +74,102 @@
                     </select>
                 </div>
 
+                <!-- Mouse Movement Heatmap -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-4">Mouse Movement Heatmap</h3>
+                    <div class="bg-gray-50 rounded-lg p-4 border">
+                        <div class="mb-4 flex items-center justify-between">
+                            <div class="text-sm text-gray-600">
+                                <span id="heatmap-count">0</span> mouse movements recorded
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="toggleHeatmap()" id="toggle-heatmap-btn" 
+                                    class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 text-sm">
+                                    Show Heatmap
+                                </button>
+                                <button onclick="clearHeatmap()" 
+                                    class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 text-sm">
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative bg-white rounded border-2 border-gray-300" style="height: 500px; overflow: hidden;">
+                            <canvas id="heatmap-canvas" width="1200" height="500" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
+                            <div id="heatmap-placeholder" class="absolute inset-0 flex items-center justify-center text-gray-400">
+                                <div class="text-center">
+                                    <svg class="w-16 h-16 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path>
+                                    </svg>
+                                    <p>Select a session to view mouse movement heatmap</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center gap-4 text-sm text-gray-600">
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 bg-blue-200 rounded"></div>
+                                <span>Low Activity</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 bg-yellow-300 rounded"></div>
+                                <span>Medium Activity</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 bg-red-500 rounded"></div>
+                                <span>High Activity</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Keystroke Heatmap -->
+                <div class="mb-6">
+                    <h3 class="text-lg font-semibold mb-4">Keystroke Heatmap</h3>
+                    <div class="bg-gray-50 rounded-lg p-4 border">
+                        <div class="mb-4 flex items-center justify-between">
+                            <div class="text-sm text-gray-600">
+                                <span id="keystroke-count">0</span> keystrokes recorded
+                            </div>
+                            <div class="flex gap-2">
+                                <button onclick="toggleKeystrokeHeatmap()" id="toggle-keystroke-btn" 
+                                    class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 text-sm">
+                                    Show Heatmap
+                                </button>
+                                <button onclick="clearKeystrokeHeatmap()" 
+                                    class="px-4 py-2 bg-gray-500 text-white rounded-lg hover:bg-gray-600 text-sm">
+                                    Clear
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative bg-white rounded border-2 border-gray-300 p-4" style="min-height: 400px; overflow-x: auto;">
+                            <div id="keyboard-heatmap-container" class="flex justify-center">
+                                <div id="keyboard-heatmap" class="inline-block"></div>
+                            </div>
+                            <div id="keystroke-placeholder" class="absolute inset-0 flex items-center justify-center text-gray-400">
+                                <div class="text-center">
+                                    <svg class="w-16 h-16 mx-auto mb-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path>
+                                    </svg>
+                                    <p>Select a session to view keystroke heatmap</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="mt-4 flex items-center gap-4 text-sm text-gray-600">
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 bg-blue-200 rounded"></div>
+                                <span>Low Frequency</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 bg-yellow-300 rounded"></div>
+                                <span>Medium Frequency</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="w-4 h-4 bg-red-500 rounded"></div>
+                                <span>High Frequency</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Time Taken Per Question Chart -->
                 <div class="mb-6">
                     <h3 class="text-lg font-semibold mb-4">Time Taken Per Question</h3>
@@ -122,6 +218,13 @@
         let selectedUserId = null;
         let selectedSessionId = null;
         let questionTimeChart = null;
+        let heatmapCanvas = null;
+        let heatmapCtx = null;
+        let mouseData = [];
+        let heatmapVisible = false;
+        let keystrokeData = [];
+        let keyCounts = {};
+        let keystrokeHeatmapVisible = false;
 
         // Initialize
         if (authToken) {
@@ -248,7 +351,9 @@
             await Promise.all([
                 loadRiskScore(selectedUserId, sessionId),
                 loadLogs(selectedUserId, sessionId),
-                loadQuestionResponses(selectedUserId, sessionId)
+                loadQuestionResponses(selectedUserId, sessionId),
+                loadMouseMovements(selectedUserId, sessionId),
+                loadKeystrokes(selectedUserId, sessionId)
             ]);
         }
 
@@ -506,6 +611,454 @@
             if (questionTimeChart) {
                 questionTimeChart.destroy();
                 questionTimeChart = null;
+            }
+            // Clear heatmaps
+            clearHeatmap();
+            clearKeystrokeHeatmap();
+        }
+
+        // Initialize heatmap canvas
+        function initHeatmapCanvas() {
+            heatmapCanvas = document.getElementById('heatmap-canvas');
+            if (!heatmapCanvas) return;
+            
+            heatmapCtx = heatmapCanvas.getContext('2d');
+            const rect = heatmapCanvas.getBoundingClientRect();
+            heatmapCanvas.width = rect.width;
+            heatmapCanvas.height = rect.height;
+        }
+
+        // Load mouse movements
+        async function loadMouseMovements(userId, sessionId) {
+            try {
+                const response = await fetch(`/api/admin/mouse-movements/${userId}?session_id=${sessionId}`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+
+                const data = await response.json();
+                mouseData = data.mouse_movements || [];
+                
+                document.getElementById('heatmap-count').textContent = mouseData.length;
+                
+                if (mouseData.length > 0) {
+                    document.getElementById('heatmap-placeholder').classList.add('hidden');
+                    initHeatmapCanvas();
+                    if (heatmapVisible) {
+                        drawHeatmap();
+                    }
+                } else {
+                    document.getElementById('heatmap-placeholder').classList.remove('hidden');
+                    clearHeatmap();
+                }
+            } catch (error) {
+                console.error('Error loading mouse movements:', error);
+                document.getElementById('heatmap-count').textContent = '0';
+            }
+        }
+
+        // Draw heatmap
+        function drawHeatmap() {
+            if (!heatmapCanvas || !heatmapCtx || mouseData.length === 0) return;
+
+            // Clear canvas
+            heatmapCtx.clearRect(0, 0, heatmapCanvas.width, heatmapCanvas.height);
+
+            // Normalize coordinates to canvas size
+            // Find max x and y to scale properly (use actual screen dimensions or data max)
+            const maxX = Math.max(...mouseData.map(d => d.x), window.innerWidth || 1920);
+            const maxY = Math.max(...mouseData.map(d => d.y), window.innerHeight || 1080);
+            
+            const scaleX = heatmapCanvas.width / maxX;
+            const scaleY = heatmapCanvas.height / maxY;
+
+            // Create a grid for heatmap intensity with smoother rendering
+            const gridSize = 25;
+            const grid = {};
+            const radius = 30; // Radius for heat influence
+            
+            // Build intensity grid
+            mouseData.forEach(point => {
+                const x = point.x * scaleX;
+                const y = point.y * scaleY;
+                
+                // Add influence to nearby grid cells
+                const startX = Math.max(0, Math.floor((x - radius) / gridSize));
+                const endX = Math.min(Math.floor(heatmapCanvas.width / gridSize), Math.ceil((x + radius) / gridSize));
+                const startY = Math.max(0, Math.floor((y - radius) / gridSize));
+                const endY = Math.min(Math.floor(heatmapCanvas.height / gridSize), Math.ceil((y + radius) / gridSize));
+                
+                for (let gx = startX; gx <= endX; gx++) {
+                    for (let gy = startY; gy <= endY; gy++) {
+                        const gridX = gx * gridSize + gridSize / 2;
+                        const gridY = gy * gridSize + gridSize / 2;
+                        const distance = Math.sqrt(Math.pow(x - gridX, 2) + Math.pow(y - gridY, 2));
+                        
+                        if (distance < radius) {
+                            const key = `${gx},${gy}`;
+                            const influence = 1 - (distance / radius);
+                            grid[key] = (grid[key] || 0) + influence;
+                        }
+                    }
+                }
+            });
+
+            // Find max intensity for normalization
+            const maxIntensity = Math.max(...Object.values(grid), 1);
+
+            // Draw heatmap with gradient effect
+            Object.keys(grid).forEach(key => {
+                const [gridX, gridY] = key.split(',').map(Number);
+                const intensity = grid[key] / maxIntensity;
+                
+                const x = gridX * gridSize;
+                const y = gridY * gridSize;
+                
+                // Create gradient for smooth color transition
+                const gradient = heatmapCtx.createRadialGradient(
+                    x + gridSize/2, y + gridSize/2, 0,
+                    x + gridSize/2, y + gridSize/2, gridSize/2
+                );
+                
+                // Color based on intensity with smooth gradient
+                if (intensity < 0.33) {
+                    // Blue (low) to Cyan
+                    gradient.addColorStop(0, `rgba(59, 130, 246, ${intensity * 0.6})`);
+                    gradient.addColorStop(1, `rgba(59, 130, 246, ${intensity * 0.2})`);
+                } else if (intensity < 0.66) {
+                    // Yellow (medium)
+                    const normalized = (intensity - 0.33) / 0.33;
+                    gradient.addColorStop(0, `rgba(234, 179, 8, ${normalized * 0.7})`);
+                    gradient.addColorStop(1, `rgba(234, 179, 8, ${normalized * 0.2})`);
+                } else {
+                    // Red (high)
+                    const normalized = (intensity - 0.66) / 0.34;
+                    gradient.addColorStop(0, `rgba(239, 68, 68, ${normalized * 0.8})`);
+                    gradient.addColorStop(1, `rgba(239, 68, 68, ${normalized * 0.3})`);
+                }
+                
+                heatmapCtx.fillStyle = gradient;
+                heatmapCtx.fillRect(x, y, gridSize, gridSize);
+            });
+
+            // Draw mouse trail points for better visualization
+            mouseData.forEach((point, index) => {
+                if (index % 5 === 0) { // Sample every 5th point for better coverage
+                    const x = point.x * scaleX;
+                    const y = point.y * scaleY;
+                    
+                    heatmapCtx.beginPath();
+                    heatmapCtx.arc(x, y, 1.5, 0, 2 * Math.PI);
+                    heatmapCtx.fillStyle = 'rgba(99, 102, 234, 0.4)';
+                    heatmapCtx.fill();
+                }
+            });
+        }
+
+        // Toggle heatmap visibility
+        function toggleHeatmap() {
+            heatmapVisible = !heatmapVisible;
+            const btn = document.getElementById('toggle-heatmap-btn');
+            
+            if (heatmapVisible) {
+                btn.textContent = 'Hide Heatmap';
+                btn.classList.remove('bg-blue-500');
+                btn.classList.add('bg-green-500');
+                if (mouseData.length > 0) {
+                    drawHeatmap();
+                }
+            } else {
+                btn.textContent = 'Show Heatmap';
+                btn.classList.remove('bg-green-500');
+                btn.classList.add('bg-blue-500');
+                if (heatmapCtx && heatmapCanvas) {
+                    heatmapCtx.clearRect(0, 0, heatmapCanvas.width, heatmapCanvas.height);
+                }
+            }
+        }
+
+        // Clear heatmap
+        function clearHeatmap() {
+            if (heatmapCtx && heatmapCanvas) {
+                heatmapCtx.clearRect(0, 0, heatmapCanvas.width, heatmapCanvas.height);
+            }
+            mouseData = [];
+            heatmapVisible = false;
+            document.getElementById('heatmap-count').textContent = '0';
+            const btn = document.getElementById('toggle-heatmap-btn');
+            if (btn) {
+                btn.textContent = 'Show Heatmap';
+                btn.classList.remove('bg-green-500');
+                btn.classList.add('bg-blue-500');
+            }
+        }
+
+        // Initialize canvas on page load and handle resize
+        window.addEventListener('load', () => {
+            initHeatmapCanvas();
+        });
+
+        // Handle window resize
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                initHeatmapCanvas();
+                if (heatmapVisible && mouseData.length > 0) {
+                    drawHeatmap();
+                }
+            }, 250);
+        });
+
+        // Load keystrokes
+        async function loadKeystrokes(userId, sessionId) {
+            try {
+                const response = await fetch(`/api/admin/keystrokes/${userId}?session_id=${sessionId}`, {
+                    headers: { 'Authorization': `Bearer ${authToken}` }
+                });
+
+                const data = await response.json();
+                keystrokeData = data.keystrokes || [];
+                keyCounts = data.key_counts || {};
+                
+                document.getElementById('keystroke-count').textContent = keystrokeData.length;
+                
+                if (keystrokeData.length > 0) {
+                    document.getElementById('keystroke-placeholder').classList.add('hidden');
+                    if (keystrokeHeatmapVisible) {
+                        drawKeystrokeHeatmap();
+                    }
+                } else {
+                    document.getElementById('keystroke-placeholder').classList.remove('hidden');
+                    clearKeystrokeHeatmap();
+                }
+            } catch (error) {
+                console.error('Error loading keystrokes:', error);
+                document.getElementById('keystroke-count').textContent = '0';
+            }
+        }
+
+        // Draw keystroke heatmap (keyboard layout visualization)
+        function drawKeystrokeHeatmap() {
+            const container = document.getElementById('keyboard-heatmap');
+            if (!container || Object.keys(keyCounts).length === 0) return;
+
+            container.innerHTML = '';
+
+            // Find max count for normalization
+            const maxCount = Math.max(...Object.values(keyCounts));
+
+            // Standard QWERTY keyboard layout
+            const keyboardLayout = [
+                ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '='],
+                ['Tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
+                ['Caps', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'"],
+                ['Shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/'],
+                ['Ctrl', 'Alt', 'Space', 'Alt', 'Ctrl']
+            ];
+
+            const keyboardDiv = document.createElement('div');
+            keyboardDiv.className = 'keyboard-layout';
+            keyboardDiv.style.cssText = 'font-family: monospace; user-select: none;';
+
+            keyboardLayout.forEach((row, rowIndex) => {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'keyboard-row';
+                rowDiv.style.cssText = 'display: flex; gap: 4px; margin-bottom: 4px; justify-content: center;';
+
+                row.forEach(key => {
+                    const keyDiv = document.createElement('div');
+                    const count = keyCounts[key] || 0;
+                    const intensity = maxCount > 0 ? count / maxCount : 0;
+
+                    // Determine color based on intensity
+                    let bgColor, textColor = '#000';
+                    if (intensity === 0) {
+                        bgColor = '#f3f4f6'; // Gray for unused keys
+                        textColor = '#9ca3af';
+                    } else if (intensity < 0.33) {
+                        bgColor = `rgba(59, 130, 246, ${0.3 + intensity * 0.4})`; // Blue
+                        textColor = '#fff';
+                    } else if (intensity < 0.66) {
+                        bgColor = `rgba(234, 179, 8, ${0.4 + (intensity - 0.33) * 0.4})`; // Yellow
+                        textColor = '#000';
+                    } else {
+                        bgColor = `rgba(239, 68, 68, ${0.5 + (intensity - 0.66) * 0.4})`; // Red
+                        textColor = '#fff';
+                    }
+
+                    // Special sizing for certain keys
+                    let width = '40px';
+                    let fontSize = '12px';
+                    if (key === 'Tab' || key === 'Caps' || key === 'Shift' || key === 'Ctrl' || key === 'Alt') {
+                        width = '80px';
+                        fontSize = '10px';
+                    } else if (key === 'Space') {
+                        width = '300px';
+                        fontSize = '10px';
+                    } else if (key === 'Backspace' || key === 'Enter') {
+                        width = '100px';
+                    }
+
+                    keyDiv.className = 'key';
+                    keyDiv.textContent = key.length > 6 ? key.substring(0, 6) : key;
+                    keyDiv.style.cssText = `
+                        background: ${bgColor};
+                        color: ${textColor};
+                        border: 2px solid ${intensity > 0 ? '#4b5563' : '#d1d5db'};
+                        border-radius: 4px;
+                        padding: 8px 4px;
+                        min-width: ${width};
+                        text-align: center;
+                        font-size: ${fontSize};
+                        font-weight: ${intensity > 0.5 ? 'bold' : 'normal'};
+                        cursor: pointer;
+                        transition: all 0.2s;
+                        position: relative;
+                    `;
+
+                    // Add tooltip with count
+                    if (count > 0) {
+                        keyDiv.title = `${key}: ${count} presses`;
+                        keyDiv.style.boxShadow = `0 2px 4px rgba(0,0,0,${intensity * 0.3})`;
+                    }
+
+                    // Add hover effect
+                    keyDiv.addEventListener('mouseenter', () => {
+                        keyDiv.style.transform = 'scale(1.1)';
+                        keyDiv.style.zIndex = '10';
+                    });
+                    keyDiv.addEventListener('mouseleave', () => {
+                        keyDiv.style.transform = 'scale(1)';
+                        keyDiv.style.zIndex = '1';
+                    });
+
+                    rowDiv.appendChild(keyDiv);
+                });
+
+                keyboardDiv.appendChild(rowDiv);
+            });
+
+            // Add special keys row (Backspace, Enter, etc.)
+            const specialRow = document.createElement('div');
+            specialRow.className = 'keyboard-row';
+            specialRow.style.cssText = 'display: flex; gap: 4px; margin-bottom: 4px; justify-content: center;';
+
+            const specialKeys = ['Backspace', 'Enter', 'Delete'];
+            specialKeys.forEach(key => {
+                const count = keyCounts[key] || 0;
+                const intensity = maxCount > 0 ? count / maxCount : 0;
+
+                let bgColor, textColor = '#000';
+                if (intensity === 0) {
+                    bgColor = '#f3f4f6';
+                    textColor = '#9ca3af';
+                } else if (intensity < 0.33) {
+                    bgColor = `rgba(59, 130, 246, ${0.3 + intensity * 0.4})`;
+                    textColor = '#fff';
+                } else if (intensity < 0.66) {
+                    bgColor = `rgba(234, 179, 8, ${0.4 + (intensity - 0.33) * 0.4})`;
+                    textColor = '#000';
+                } else {
+                    bgColor = `rgba(239, 68, 68, ${0.5 + (intensity - 0.66) * 0.4})`;
+                    textColor = '#fff';
+                }
+
+                const keyDiv = document.createElement('div');
+                keyDiv.textContent = key;
+                keyDiv.style.cssText = `
+                    background: ${bgColor};
+                    color: ${textColor};
+                    border: 2px solid ${intensity > 0 ? '#4b5563' : '#d1d5db'};
+                    border-radius: 4px;
+                    padding: 8px 12px;
+                    min-width: 100px;
+                    text-align: center;
+                    font-size: 11px;
+                    font-weight: ${intensity > 0.5 ? 'bold' : 'normal'};
+                    cursor: pointer;
+                    transition: all 0.2s;
+                `;
+
+                if (count > 0) {
+                    keyDiv.title = `${key}: ${count} presses`;
+                    keyDiv.style.boxShadow = `0 2px 4px rgba(0,0,0,${intensity * 0.3})`;
+                }
+
+                keyDiv.addEventListener('mouseenter', () => {
+                    keyDiv.style.transform = 'scale(1.1)';
+                });
+                keyDiv.addEventListener('mouseleave', () => {
+                    keyDiv.style.transform = 'scale(1)';
+                });
+
+                specialRow.appendChild(keyDiv);
+            });
+
+            keyboardDiv.appendChild(specialRow);
+            container.appendChild(keyboardDiv);
+
+            // Add top keys summary
+            const topKeysDiv = document.createElement('div');
+            topKeysDiv.className = 'mt-4 p-4 bg-gray-100 rounded';
+            topKeysDiv.style.cssText = 'margin-top: 16px; padding: 16px; background: #f3f4f6; border-radius: 8px;';
+
+            const sortedKeys = Object.entries(keyCounts)
+                .sort((a, b) => b[1] - a[1])
+                .slice(0, 10);
+
+            if (sortedKeys.length > 0) {
+                topKeysDiv.innerHTML = `
+                    <h4 class="font-semibold mb-2" style="margin-bottom: 8px;">Top 10 Most Pressed Keys:</h4>
+                    <div class="flex flex-wrap gap-2">
+                        ${sortedKeys.map(([key, count]) => `
+                            <span class="px-3 py-1 bg-white rounded border" style="padding: 4px 12px; background: white; border-radius: 4px; border: 1px solid #d1d5db;">
+                                <strong>${key}</strong>: ${count}
+                            </span>
+                        `).join('')}
+                    </div>
+                `;
+                container.appendChild(topKeysDiv);
+            }
+        }
+
+        // Toggle keystroke heatmap visibility
+        function toggleKeystrokeHeatmap() {
+            keystrokeHeatmapVisible = !keystrokeHeatmapVisible;
+            const btn = document.getElementById('toggle-keystroke-btn');
+            
+            if (keystrokeHeatmapVisible) {
+                btn.textContent = 'Hide Heatmap';
+                btn.classList.remove('bg-purple-500');
+                btn.classList.add('bg-green-500');
+                if (Object.keys(keyCounts).length > 0) {
+                    drawKeystrokeHeatmap();
+                }
+            } else {
+                btn.textContent = 'Show Heatmap';
+                btn.classList.remove('bg-green-500');
+                btn.classList.add('bg-purple-500');
+                const container = document.getElementById('keyboard-heatmap');
+                if (container) {
+                    container.innerHTML = '';
+                }
+            }
+        }
+
+        // Clear keystroke heatmap
+        function clearKeystrokeHeatmap() {
+            const container = document.getElementById('keyboard-heatmap');
+            if (container) {
+                container.innerHTML = '';
+            }
+            keystrokeData = [];
+            keyCounts = {};
+            keystrokeHeatmapVisible = false;
+            document.getElementById('keystroke-count').textContent = '0';
+            const btn = document.getElementById('toggle-keystroke-btn');
+            if (btn) {
+                btn.textContent = 'Show Heatmap';
+                btn.classList.remove('bg-green-500');
+                btn.classList.add('bg-purple-500');
             }
         }
 

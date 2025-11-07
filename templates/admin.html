@@ -74,10 +74,12 @@
                     </select>
                 </div>
 
-                <!-- Timeline Chart -->
+                <!-- Time Taken Per Question Chart -->
                 <div class="mb-6">
-                    <h3 class="text-lg font-semibold mb-4">Activity Timeline</h3>
-                    <canvas id="timeline-chart" height="100"></canvas>
+                    <h3 class="text-lg font-semibold mb-4">Time Taken Per Question</h3>
+                    <div style="height: 300px; position: relative;">
+                        <canvas id="question-time-chart"></canvas>
+                    </div>
                 </div>
 
                 <!-- Question Timing Table -->
@@ -119,7 +121,7 @@
         let authToken = localStorage.getItem('adminToken');
         let selectedUserId = null;
         let selectedSessionId = null;
-        let timelineChart = null;
+        let questionTimeChart = null;
 
         // Initialize
         if (authToken) {
@@ -261,7 +263,10 @@
                 tbody.innerHTML = '';
 
                 if (data.responses && data.responses.length > 0) {
-                    data.responses.forEach(resp => {
+                    // Sort by question number
+                    const sortedResponses = data.responses.sort((a, b) => a.question_number - b.question_number);
+                    
+                    sortedResponses.forEach(resp => {
                         const row = document.createElement('tr');
                         const timeTaken = resp.time_taken_seconds || 0;
                         const minutes = Math.floor(timeTaken / 60);
@@ -281,8 +286,16 @@
                         `;
                         tbody.appendChild(row);
                     });
+                    
+                    // Create the time per question chart
+                    createQuestionTimeChart(sortedResponses);
                 } else {
                     tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-2 text-center text-gray-500">No question responses recorded</td></tr>';
+                    // Clear chart if no data
+                    if (questionTimeChart) {
+                        questionTimeChart.destroy();
+                        questionTimeChart = null;
+                    }
                 }
             } catch (error) {
                 console.error('Error loading question responses:', error);
@@ -392,128 +405,57 @@
                     eventLogEl.appendChild(logEntry);
                 });
 
-                // Create timeline chart
-                createTimelineChart(logs);
             } catch (error) {
                 console.error('Error loading logs:', error);
             }
         }
 
-        function createTimelineChart(logs) {
-            const ctx = document.getElementById('timeline-chart').getContext('2d');
-
-            // Process logs for timeline
-            const activityData = {};
-            const fullscreenExits = {};
-            const focusLost = {};
-
-            logs.forEach(log => {
-                const time = new Date(log.timestamp);
-                const minute = Math.floor(time.getTime() / 60000);
-
-                if (log.event_type === 'KEYSTROKE' || log.event_type === 'MOUSE_MOVE') {
-                    activityData[minute] = (activityData[minute] || 0) + 1;
-                } else if (log.event_type === 'FULLSCREEN_EXIT') {
-                    fullscreenExits[minute] = (fullscreenExits[minute] || 0) + 1;
-                } else if (log.event_type === 'FOCUS_LOST') {
-                    focusLost[minute] = (focusLost[minute] || 0) + 1;
-                }
-            });
-
-            // Prepare chart data - combine all minutes
-            const allMinutes = new Set([
-                ...Object.keys(activityData),
-                ...Object.keys(fullscreenExits),
-                ...Object.keys(focusLost)
-            ]);
-            const minutes = Array.from(allMinutes).map(Number).sort((a, b) => a - b);
-            const labels = minutes.map(m => new Date(m * 60000).toLocaleTimeString());
-            const activityValues = minutes.map(m => activityData[m] || 0);
-            const fullscreenValues = minutes.map(m => fullscreenExits[m] || null);
-            const focusValues = minutes.map(m => focusLost[m] || null);
+        function createQuestionTimeChart(responses) {
+            const ctx = document.getElementById('question-time-chart');
+            if (!ctx) return;
 
             // Destroy existing chart
-            if (timelineChart) {
-                timelineChart.destroy();
+            if (questionTimeChart) {
+                questionTimeChart.destroy();
             }
 
-            timelineChart = new Chart(ctx, {
-                type: 'line',
+            // Prepare data
+            const labels = responses.map(r => `Q${r.question_number}`);
+            const timeData = responses.map(r => r.time_taken_seconds || 0);
+            
+            // Convert seconds to minutes for better readability
+            const timeInMinutes = timeData.map(seconds => (seconds / 60).toFixed(1));
+
+            // Create color array based on question type
+            const backgroundColors = responses.map(r => {
+                if (r.question_type === 'coding') {
+                    return 'rgba(34, 197, 94, 0.8)'; // Green for coding
+                }
+                return 'rgba(59, 130, 246, 0.8)'; // Blue for MCQ
+            });
+
+            const borderColors = responses.map(r => {
+                if (r.question_type === 'coding') {
+                    return 'rgb(34, 197, 94)';
+                }
+                return 'rgb(59, 130, 246)';
+            });
+
+            questionTimeChart = new Chart(ctx, {
+                type: 'bar',
                 data: {
                     labels: labels,
-                    datasets: [
-                        {
-                            label: 'Activity Rate (events/min)',
-                            data: activityValues,
-                            borderColor: 'rgb(59, 130, 246)',
-                            backgroundColor: 'rgba(59, 130, 246, 0.1)',
-                            tension: 0.1,
-                            fill: true,
-                            yAxisID: 'y'
-                        },
-                        {
-                            label: 'Fullscreen Exits',
-                            data: fullscreenValues,
-                            borderColor: 'rgb(239, 68, 68)',
-                            backgroundColor: 'rgba(239, 68, 68, 0.5)',
-                            pointRadius: 8,
-                            pointHoverRadius: 10,
-                            pointStyle: 'triangle',
-                            showLine: false,
-                            yAxisID: 'y1'
-                        },
-                        {
-                            label: 'Focus Lost',
-                            data: focusValues,
-                            borderColor: 'rgb(251, 146, 60)',
-                            backgroundColor: 'rgba(251, 146, 60, 0.5)',
-                            pointRadius: 8,
-                            pointHoverRadius: 10,
-                            pointStyle: 'circle',
-                            showLine: false,
-                            yAxisID: 'y1'
-                        }
-                    ]
+                    datasets: [{
+                        label: 'Time Taken (minutes)',
+                        data: timeInMinutes,
+                        backgroundColor: backgroundColors,
+                        borderColor: borderColors,
+                        borderWidth: 2
+                    }]
                 },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
-                    interaction: {
-                        mode: 'index',
-                        intersect: false
-                    },
-                    scales: {
-                        y: {
-                            type: 'linear',
-                            display: true,
-                            position: 'left',
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Events per Minute'
-                            }
-                        },
-                        y1: {
-                            type: 'linear',
-                            display: true,
-                            position: 'right',
-                            beginAtZero: true,
-                            max: 1,
-                            title: {
-                                display: true,
-                                text: 'Incidents'
-                            },
-                            grid: {
-                                drawOnChartArea: false
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Time'
-                            }
-                        }
-                    },
                     plugins: {
                         legend: {
                             display: true,
@@ -522,15 +464,33 @@
                         tooltip: {
                             callbacks: {
                                 label: function(context) {
-                                    let label = context.dataset.label || '';
-                                    if (label) {
-                                        label += ': ';
-                                    }
-                                    if (context.parsed.y !== null) {
-                                        label += context.parsed.y;
-                                    }
-                                    return label;
+                                    const questionNum = context.label.replace('Q', '');
+                                    const resp = responses[parseInt(questionNum) - 1];
+                                    const seconds = resp.time_taken_seconds || 0;
+                                    const minutes = Math.floor(seconds / 60);
+                                    const secs = seconds % 60;
+                                    return `${context.dataset.label}: ${minutes}m ${secs}s`;
                                 }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Time (minutes)'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return value + 'm';
+                                }
+                            }
+                        },
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Question Number'
                             }
                         }
                     }
@@ -542,6 +502,11 @@
             document.getElementById('user-details').classList.add('hidden');
             selectedUserId = null;
             selectedSessionId = null;
+            // Destroy chart when closing
+            if (questionTimeChart) {
+                questionTimeChart.destroy();
+                questionTimeChart = null;
+            }
         }
 
         // Auto-refresh users list every 10 seconds
@@ -549,4 +514,5 @@
     </script>
 </body>
 </html>
+
 
